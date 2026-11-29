@@ -5251,7 +5251,8 @@ function updateSugg(){
   if(!box || !inp || !M || (M.type!=='pkg' && M.type!=='fa') || (M.editing && M.type==='fa')) { if(box) box.classList.remove('open'); return; }
   const kind = M.type==='pkg' ? 'trade' : 'fa';
   const pool = kind==='trade' ? tradePool() : faPool();
-  const idxs = searchPool(pool, p=>kind==='trade'?p.n:p.name, inp.value);
+  let idxs = searchPool(pool, p=>kind==='trade'?p.n:p.name, inp.value);
+  if(kind==='fa') idxs = idxs.filter(i=>!signedIRL(pool[i].name));
   box.innerHTML = suggHTML(kind, idxs);
   box.classList.toggle('open', idxs.length>0);
 }
@@ -5480,6 +5481,13 @@ function faHandOpts(pf){
   const P = [['RHP','RHP'],['LHP','LHP']], H = [['R','Bats R'],['L','Bats L'],['S','Switch']];
   return (pf==='SP'||pf==='RP'||pf==='P') ? P : (pf==='C'||pf==='IF'||pf==='OF'||pf==='H'||SPEC_POS.includes(pf)) ? H : P.concat(H);
 }
+// real-life signings (from the live transaction log) — in "start from today" mode these players are off the market
+let _SGN = null, _SGNn = -1;
+function signedIRL(name){
+  const tx = window.__tx; if(!tx || !tx.rows || startMode()!=='today') return false;
+  if(_SGN===null || _SGNn!==tx.rows.length){ _SGN = new Set(); _SGNn = tx.rows.length; tx.rows.forEach(r=>{ if(r[4]==='FREE AGENT' && /^Agreed to/i.test(r[5]||'')) _SGN.add(norm(r[2])); }); }
+  return _SGN.has(norm(name));
+}
 function faRows(){
   const pool = faPool(), f = M.f, lk = f.falik||'all', pf = f.faposf||'';
   let hf = f.fahand||''; if(hf && !faHandOpts(pf).some(o=>o[0]===hf)) hf = '';
@@ -5487,6 +5495,7 @@ function faRows(){
   const toks = norm((document.getElementById('mName')||{}).value||'').split(' ').filter(Boolean);
   const rows = [];
   pool.forEach((p,i)=>{
+    if(signedIRL(p.name)) return;
     if(ok && !ok.includes(p.l||'F')) return;
     if(pf==='JP' ? !p.jp : SPEC_POS.includes(pf) ? !posHas(String(p.pos2||p.pos||'').split('/').map(x=>x.trim()).concat(histOf(p.name)), pf) : pf && faGroup(p)!==pf) return;
     if(hf && !faHandOk(p,hf)){ if(!faHand(p)) rows.nohand = (rows.nohand||0)+1; return; }
@@ -5994,8 +6003,8 @@ function pkgHTML(){
   const nameOf = id=>{ const it = byId[id] || (f.meta && f.meta[id]); return it ? it.name : id; };
   f.retBy = f.retBy || {};
   const ret = !f.send.length ? '' : f.retOpen
-    ? `<div class="pay-eat-box">${f.send.map(id=>{ const r = f.retBy[id] || (f.retBy[id] = {how:'pct', val:''}); return `<div class="ret-row" style="margin:0 0 10px"><div style="font-weight:600;margin-bottom:4px">${esc(nameOf(id))} <span style="font-weight:400;opacity:.7">— you still pay</span></div>
-        <div class="pay-seg"><button data-m="rethow" data-id="${esc(id)}" data-v="pct" class="${r.how==='usd'?'':'active'}">% of salary</button><button data-m="rethow" data-id="${esc(id)}" data-v="usd" class="${r.how==='usd'?'active':''}">$M per year</button></div>
+    ? `<div class="pay-eat-box">${f.send.map(id=>{ const r = f.retBy[id] || (f.retBy[id] = {how:'usd', val:''}); return `<div class="ret-row" style="margin:0 0 10px"><div style="font-weight:600;margin-bottom:4px">${esc(nameOf(id))} <span style="font-weight:400;opacity:.7">— you still pay</span></div>
+        <div class="pay-seg"><button data-m="rethow" data-id="${esc(id)}" data-v="usd" class="${r.how==='usd'?'active':''}">$M per year</button><button data-m="rethow" data-id="${esc(id)}" data-v="pct" class="${r.how==='usd'?'':'active'}">% of salary</button></div>
         <label class="pay-field"><input data-rid="${esc(id)}" value="${esc(r.val)}" inputmode="decimal" placeholder="${r.how==='usd'?'$M per year':'0'}"></label>
         ${r.how==='usd'?'':`<div class="row">${[0,25,50,75].map(p=>`<button class="pay-chip small" data-m="retpct" data-id="${esc(id)}" data-v="${p}">${p===0?'None':p+'%'}</button>`).join(' ')}</div>`}</div>`; }).join('')}</div>`
     : `<button class="pay-eat-link" data-m="retopen">You’re paying part of their salary?</button>`;
@@ -6028,7 +6037,7 @@ function pkgHTML(){
     `<button class="pay-btn" data-m="close">Cancel</button><button class="pay-btn primary" data-m="savePkg">${M.editing?'Save':'Complete trade'}</button>`);
   return html.replace('class="pay-modal"','class="pay-modal wide"');
 }
-function stToRet(st){ if(st.pay!=null) return {how:'usd', val:String(st.pay)}; if(st.frac>0) return {how:'pct', val:String(Math.round(st.frac*100))}; return {how:'pct', val:''}; }
+function stToRet(st){ if(st.pay!=null) return {how:'usd', val:String(st.pay)}; if(st.frac>0) return {how:'pct', val:String(Math.round(st.frac*100))}; return {how:'usd', val:''}; }
 function openPackage(opts={}){
   const f = {send:[], get:[], retOpen:false, retBy:{}, roster:true, getFirst: !opts.send && !opts.edit, sendCollapsed: !!opts.send && !opts.edit};
   if(opts.send){ f.send = [...opts.send];
