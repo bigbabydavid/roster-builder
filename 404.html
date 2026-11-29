@@ -1196,6 +1196,8 @@
   .pay-posf{ flex-shrink:0; } .pay-posf button{ padding:6px 9px; }
   .pay-browse{ border:1px solid #cfd5dc; border-radius:9px; max-height:240px; overflow-y:auto; background:#fff; }
   .pay-browse .pay-sugg-item.added{ background:#f1f9f4; }
+  .pay-sugg-item.taken{ opacity:.45; filter:grayscale(1); background:#eee; }
+  .pay-sugg-item.taken.added{ background:#eee; }
   .pay-browse .chk{ color:#1d6b42; font-style:normal; font-weight:800; margin-right:6px; }
   .pay-sec{ display:flex; flex-direction:column; gap:8px; border:1px solid #e4e8ed; border-radius:10px; padding:10px 12px; }
   .pay-sec-h{ font-weight:800; font-size:13px; } .pay-sec-h span{ font-weight:600; color:var(--grey); font-size:11.5px; }
@@ -5232,6 +5234,7 @@ function dbSchedule(r){
   return {sched, through};
 }
 function suggHTML(kind, idxs){
+  const SEm = kind==='trade' ? null : signedElsewhere();
   const pool = kind==='trade' ? tradePool() : faPool();
   return idxs.map(i=>{
     const p = pool[i];
@@ -5243,7 +5246,8 @@ function suggHTML(kind, idxs){
       return `<button type="button" class="pay-sugg-item" data-m="pick" data-s="trade" data-i="${i}">${teamLogo(p.t)}<b>${esc(p.n)}</b>${prosBadge(p)}<span>${meta}</span></button>`;
     }
     const meta = [p.pos, p.age?`age ${p.age}`:'', p.team?`2026: ${esc(p.team)}`:''].filter(Boolean).join(' · ');
-    return `<button type="button" class="pay-sugg-item" data-m="pick" data-s="fa" data-i="${i}">${p.team?teamLogo(p.team):''}<b>${esc(p.name)}</b><span>${meta}${p.note?' · '+esc(p.note):''}</span></button>`;
+    const tk = alreadyAdded(p.name) ? 'Already signed' : (SEm.get(norm(p.name)) ? 'Signed with '+SEm.get(norm(p.name)) : '');
+    return `<button type="button" class="pay-sugg-item${tk?' taken':''}" data-m="pick" data-s="fa" data-i="${i}">${p.team?teamLogo(p.team):''}<b>${esc(p.name)}</b><span>${meta}${tk?' · '+tk:''}${p.note?' · '+esc(p.note):''}</span></button>`;
   }).join('');
 }
 function updateSugg(){
@@ -5511,7 +5515,7 @@ function updateFaBrowse(){
   const rows = faRows(), cur = M.picked ? norm(M.picked.name) : '', total = rows.length, show = rows.slice(0,150), SE = signedElsewhere();
   box.innerHTML = show.length ? show.map(([p,i,s])=>{ const on = norm(p.name)===cur;
     const meta = [p.pos2||p.pos, p.age?'age '+p.age:'', p.w!=null?p.w.toFixed(1)+' WAR':'', p.jp?'NPB':(p.o?'2026: '+p.o:''), (p.l&&p.l!=='F')?FA_LIKE[p.l]:'', qoDecl(p.name)?'Declined QO · pick attached':'', alreadyAdded(p.name)?'Already signed':(SE.get(norm(p.name))?'Signed with '+SE.get(norm(p.name)):'')].filter(Boolean).join(' · ');
-    return `<button type="button" class="pay-sugg-item${on||alreadyAdded(p.name)||SE.get(norm(p.name))?' added':''}" data-m="fapick" data-i="${i}">${on?'<i class="chk">✓</i>':''}${p.team?teamLogo(p.team):''}<b>${esc(p.name)}</b><em class="fa-sug">${s.years} yr · ${fmt(s.total)}</em><span>${esc(meta)}</span></button>`; }).join('') + (total>150?`<div class="pay-hint" style="padding:8px 12px">Showing 150 of ${total} — filter or search to narrow.</div>`:'') + (rows.nohand?`<div class="pay-hint" style="padding:8px 12px">${rows.nohand} player${rows.nohand===1?'':'s'} with no handedness on file ${POSSTATE>=2?'':'yet '}hidden by this filter.</div>`:'')
+    return `<button type="button" class="pay-sugg-item${on?' added':''}${alreadyAdded(p.name)||SE.get(norm(p.name))?' taken':''}" data-m="fapick" data-i="${i}">${on?'<i class="chk">✓</i>':''}${p.team?teamLogo(p.team):''}<b>${esc(p.name)}</b><em class="fa-sug">${s.years} yr · ${fmt(s.total)}</em><span>${esc(meta)}</span></button>`; }).join('') + (total>150?`<div class="pay-hint" style="padding:8px 12px">Showing 150 of ${total} — filter or search to narrow.</div>`:'') + (rows.nohand?`<div class="pay-hint" style="padding:8px 12px">${rows.nohand} player${rows.nohand===1?'':'s'} with no handedness on file ${POSSTATE>=2?'':'yet '}hidden by this filter.</div>`:'')
     : '<div class="pay-hint" style="padding:10px 12px">No free agents match — you can still type any name below and enter the terms yourself.</div>';
 }
 function faApply(p, force){
