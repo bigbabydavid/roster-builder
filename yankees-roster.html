@@ -3831,9 +3831,9 @@ let SEED_GUARANTEED = [
   {id:'bednar', name:'David Bednar', pos:'RP', type:'P', contract:'1 yr, $23.15M (2027)',
    note:'Accepted the $23.15M qualifying offer Nov 17.',
    base:{2027:23.15}},
-  {id:'blackburn', name:'Paul Blackburn', pos:'RP', type:'P', contract:'2 yr, $12M (2027\u201328)',
-   note:'Re-signed Nov 30: $12M over two years, $6M a year.',
-   base:{2027:6, 2028:6}},
+  {id:'blackburn', name:'Paul Blackburn', pos:'RP', type:'P', contract:'2 yr, $14M (2027\u201328)',
+   note:'Re-signed Nov 30: $14M over two years, $7M a year per the FanGraphs tracker (the first reports said $12M).',
+   base:{2027:7, 2028:7}},
   {id:'loaisiga', name:'Jonathan Loáisiga', pos:'RP', type:'P', contract:'2 yr, $19M (2027–28) · 2029 club option',
    note:'Signed Nov 20: $19M guaranteed, which is $18M in salary, a $500K signing bonus and a $500K buyout of the 2029 club option. The 2029 option is $9.5M. Up to $750K in performance bonuses each season isn\u2019t counted. Choose what happens with the option below; "undecided" counts neither.',
    base:{2027:9.5, 2028:9.5}, option:{year:2029, salary:9.5, buyout:0.5}},
@@ -3874,6 +3874,9 @@ let PENDING_FA = [
   {name:'Paul Goldschmidt', pos:'1B', type:'H', s26:4.0},
   {name:'Ryan Yarbrough', pos:'RP', type:'P', s26:2.5},
   {name:'Amed Rosario', pos:'IF', type:'H', s26:2.5},
+  {name:'David Bednar', pos:'RP', type:'P', s26:9.0, rs:true},
+  {name:'Tim Hill', pos:'RP', type:'P', s26:3.0, rs:true},
+  {name:'Paul Blackburn', pos:'RP', type:'P', s26:2.0, rs:true},
   {name:'Michael Fulmer', pos:'RP', type:'P', s26:0.22, qoBlock:'changed teams midseason (Angels → Yankees)'},
 ];
 
@@ -4415,7 +4418,7 @@ function goneNames(){
   items.forEach(it=>{ if(it.option && it.option.year===2027 && optState(it)==='decline') gone.add(norm(it.name)); }); // a declined 2027 option / opt-out means he's gone
   Object.keys(S.walked||{}).forEach(nm=>gone.add(norm(nm)));
   const signed = new Set(S.added.map(a=>norm(a.name)));
-  PENDING_FA.forEach(p=>{ if(!signed.has(norm(p.name))) gone.add(norm(p.name)); }); // contract ends after 2026 — not on the 2027 board unless re-signed
+  PENDING_FA.forEach(p=>{ if(!signed.has(norm(p.name)) && !p.rs && !pendReSigned(p.name)) gone.add(norm(p.name)); }); // contract ends after 2026 — not on the 2027 board unless re-signed
   return gone;
 }
 function blankLineups(){ return {RHP:Array.from({length:9},()=>({playerId:null,position:null})), LHP:Array.from({length:9},()=>({playerId:null,position:null}))}; }
@@ -5023,13 +5026,18 @@ function pendSignedWith(name){ // a pending free agent of this club who has sinc
     tx.rows.forEach(r=>{ if(r[0]>='2026-10-28' && r[4]==='FREE AGENT' && /^Agreed to/i.test(r[5]||'') && norm(r[2])===k){ const ab = TX_ABBR[r[1]]||r[1]; who = (ab===me) ? '' : ab; } });
     if(!who) return ''; const t = (typeof TEAMS!=='undefined') && TEAMS.find(x=>x.abbr===who); return t ? t.name : who; }catch(e){ return ''; }
 }
+function pendReSigned(name){ // a pending free agent of this club who has since re-signed with it in real life
+  try{ const tx = window.__tx; if(!tx || !tx.rows) return false; const me = teamObj().abbr, k = norm(name); let yes = false;
+    tx.rows.forEach(r=>{ if(r[0]>='2026-10-28' && (r[4]==='FREE AGENT'||r[4]==='EXTENSION') && /^Agreed to/i.test(r[5]||'') && norm(r[2])===k && r[6]!=='SUB'){ yes = ((TX_ABBR[r[1]]||r[1])===me); } });
+    return yes; }catch(e){ return false; }
+}
 function tablesHTML(calc, rmap){
   const by = c => calc.items.filter(it=>it.cat!=='other' && tableCat(it)===c);
   const added = calc.items.filter(it=>it.added);
   const other = calc.items.filter(it=>it.cat==='other');
   const reSigned = new Set(S.added.map(a=>norm(a.name)));
   const pend = PENDING_FA.map(p=>{
-    const done = reSigned.has(norm(p.name));
+    const done = reSigned.has(norm(p.name)) || !!p.rs || pendReSigned(p.name);
     const els = !done ? pendSignedWith(p.name) : '';
     const gone = !done && (els || (S.walked && S.walked[p.name]));
     const elsTag = els ? `<span class="pay-tag warn">Signed with ${esc(els)}</span>` : '';

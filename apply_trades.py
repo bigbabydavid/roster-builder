@@ -46,7 +46,6 @@ for date,team,name,mlbam,cat,detail,change,pos in tx['rows']:
     if cat=='FREE AGENT' and detail.startswith('Agreed to') and change!='SUB' and new:
         for t in T.values():
             if t is new: continue
-            i = find(t,'pend',name)
-            if i >= 0: t['pend'].pop(i); moved += 1; print('signed elsewhere', name, 'off', t['nick'], 'pending list')
+            pass  # pending lists keep players who signed elsewhere; the app tags them
 json.dump(fg, open('fg.json','w'), separators=(',',':'), ensure_ascii=False)
 print('changes', moved)
