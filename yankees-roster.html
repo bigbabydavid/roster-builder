@@ -4486,10 +4486,23 @@ function unmountPlan(){ const frame = document.getElementById('appFrame'), sb = 
   document.body.classList.remove('plan-active');
   const h = document.getElementById('addPlayerHint'); if(h && h.dataset.orig){ h.innerHTML = h.dataset.orig; delete h.dataset.orig; }
   const m = document.getElementById('minorsSec'); if(m) m.remove(); }
+// players who signed minor-league deals this offseason (from the transaction log) are available minor leaguers for their new club
+function minorSignees(nick){
+  const tx = window.__tx; if(!tx || !tx.rows) return [];
+  const have = new Set(PROS_POOL.filter(x=>x.t===nick).map(x=>norm(x.n))), out = [];
+  tx.rows.forEach(r=>{
+    if(r[0]<'2026-10-28' || r[4]!=='FREE AGENT' || r[6]==='SUB' || !/minor league/i.test(r[5]||'')) return;
+    const tm = TEAMS.find(x=>x.abbr===(TX_ABBR[r[1]]||r[1])); if(!tm) return;
+    const nk = tm.name.replace(/^(Los Angeles|New York|San Diego|San Francisco|St\. Louis|Tampa Bay|Kansas City|Arizona|Atlanta|Baltimore|Boston|Chicago|Cincinnati|Cleveland|Colorado|Detroit|Houston|Miami|Milwaukee|Minnesota|Oakland|Philadelphia|Pittsburgh|Seattle|Texas|Toronto|Washington)\s+/,'');
+    const k = norm(r[2]); if(nk!==nick || have.has(k)) return; have.add(k);
+    out.push({n:r[2], t:nick, g:null, i:'m:'+k+'|'+nick, k:'m', pos:String(r[7]||''), lv:'Signed', eta:0});
+  });
+  return out;
+}
 function minorsList(){
   const nick = teamNick(), onRoster = new Set(players.map(p=>norm(p.name)));
   const gone = new Set(S.added.map(a=>norm(a.name)));
-  return PROS_POOL.filter(x=>x.t===nick && !onRoster.has(norm(x.n)) && !gone.has(norm(x.n)) && !S.status['x:'+norm(x.n)]);
+  return PROS_POOL.concat(minorSignees(nick)).filter(x=>x.t===nick && !onRoster.has(norm(x.n)) && !gone.has(norm(x.n)) && !S.status['x:'+norm(x.n)]);
 }
 function minorsHTML(list){
   const order = ['AAA','AA','A+','A','Rk','DSL','FCL'], lvl = x=>x.lv||'Other';
